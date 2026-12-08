@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Monitoring Harian Pompa - Offline Form</title>
+  <style>
+    :root {
+      --primary: #0f172a;
+      --accent: #0284c7;
+      --border: #94a3b8;
+      --bg-header: #e2e8f0;
+      --bg-sub: #f1f5f9;
+      --danger: #fee2e2;
+      --danger-border: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+    }
+    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+    body { margin: 0; padding: 10px; background: #f8fafc; color: #0f172a; font-size: 13px; }
+    
+    /* Status Bar Offline/Online & Sync */
+    .status-bar {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 8px; background: var(--primary); color: #fff; padding: 10px 14px;
+      border-radius: 8px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+    .badge { padding: 4px 10px; border-radius: 999px; font-weight: bold; font-size: 12px; }
+    .online { background: var(--success); }
+    .offline { background: #dc2626; }
+    .pending-box { display: flex; align-items: center; gap: 8px; }
+    .btn-sync {
+      background: var(--warning); color: #fff; border: none; padding: 6px 12px;
+      border-radius: 6px; font-weight: bold; cursor: pointer;
+    }
+    .btn-sync:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Header Form */
+    .form-card {
+      background: #fff; border: 2px solid #334155; border-radius: 6px; padding: 12px;
+      max-width: 1200px; margin: 0 auto;
+    }
+    .doc-title {
+      text-align: center; font-size: 18px; font-weight: bold;
+      border-bottom: 2px solid #334155; padding-bottom: 8px; margin-bottom: 10px;
+      letter-spacing: 0.5px;
+    }
+    .meta-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px; margin-bottom: 12px; background: var(--bg-sub); padding: 10px;
+      border: 1px solid var(--border); border-radius: 4px;
+    }
+    .meta-item { display: flex; flex-direction: column; gap: 3px; }
+    .meta-item label { font-weight: bold; font-size: 11px; color: #334155; }
+    .meta-item input, .meta-item select {
+      padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px;
+    }
+
+    /* Tabel Matriks Pompa */
+    .table-wrapper {
+      overflow-x: auto; border: 1px solid #334155; border-radius: 4px;
+    }
+    table {
+      width: 100%; border-collapse: collapse; min-width: 860px;
+    }
+    th, td {
+      border: 1px solid #64748b; padding: 5px 6px; text-align: center; vertical-align: middle;
+    }
+    th { background: var(--bg-header); font-weight: bold; font-size: 12px; }
+    .col-param {
+      text-align: left; font-weight: 600; min-width: 175px;
+      position: sticky; left: 0; background: #fff; z-index: 10;
+      box-shadow: 2px 0 4px rgba(0,0,0,0.06);
+    }
+    th.col-param { background: var(--bg-header); z-index: 20; }
+    .col-unit { width: 55px; color: #475569; font-size: 11px; background: #f8fafc; }
+    
+    /* Input Header Kolom Kosong (Tag No & Tipe Pompa) */
+    .header-input-group {
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .header-input-group input {
+      width: 100%; min-width: 110px; padding: 5px 6px; border: 1px solid #64748b;
+      border-radius: 3px; text-align: center; font-size: 12px; background: #fff;
+    }
+    .header-input-group input.tag-input {
+      font-weight: bold; color: #0f172a;
+    }
+    .header-input-group input.tipe-input {
+      font-size: 11px; color: #334155;
+    }
+
+    .section-row td {
+      background: #cbd5e1; font-weight: bold; text-align: left;
+      padding: 6px 10px; color: #0f172a; font-size: 12px;
+    }
+    .sub-section td {
+      background: #e2e8f0; font-weight: bold; text-align: left;
+      padding: 4px 10px; font-size: 12px;
+    }
+
+    /* Input di dalam sel tabel */
+    td input[type="text"], td input[type="number"], td input[type="time"], td select {
+      width: 100%; min-width: 105px; padding: 6px 4px; border: 1px solid #cbd5e1;
+      border-radius: 3px; text-align: center; font-size: 13px;
+    }
+    td input:focus, td select:focus, .header-input-group input:focus {
+      outline: 2px solid var(--accent); border-color: var(--accent); background: #f0f9ff;
+    }
+    /* Peringatan otomatis melewati batas Max */
+    td input.alert-limit {
+      background-color: var(--danger) !important;
+      border: 2px solid var(--danger-border) !important;
+      color: #991b1b; font-weight: bold;
+    }
+
+    /* Footer Sign-off & Tombol Submit */
+    .footer-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px; margin-top: 12px;
+    }
+    textarea {
+      width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; resize: vertical;
+    }
+    .actions {
+      display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; justify-content: flex-end;
+    }
+    .btn-submit {
+      background: var(--accent); color: #fff; border: none; padding: 12px 24px;
+      border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; flex: 1; max-width: 320px;
+    }
+    .btn-reset {
+      background: #e2e8f0; color: #334155; border: 1px solid #94a3b8;
+      padding: 12px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;
+    }
+    .legend { font-size: 11px; color: #475569; margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+<div class="status-bar">
+  <div>
+    <span id="netBadge" class="badge online">ONLINE</span>
+    <span style="margin-left:8px; font-size:12px;">Mode Tambang (Auto-Queue)</span>
+  </div>
+  <div class="pending-box">
+    <span>Antrean HP: <strong id="pendingCount">0</strong> laporan</span>
+    <button type="button" id="btnSync" class="btn-sync" onclick="syncQueue()">Sync Sekarang</button>
+  </div>
+</div>
+
+<form id="pumpForm" class="form-card" onsubmit="handleFormSubmit(event)">
+  <div class="doc-title">MONITORING HARIAN POMPA</div>
+
+  <!-- Informasi Umum -->
+  <div class="meta-grid">
+    <div class="meta-item">
+      <label>LOKASI KERJA</label>
+      <input type="text" id="lokasiKerja" placeholder="Isi lokasi kerja..." required />
+    </div>
+    <div class="meta-item">
+      <label>TANGGAL</label>
+      <input type="date" id="tanggal" required />
+    </div>
+    <div class="meta-item">
+      <label>SHIFT</label>
+      <select id="shift" required>
+        <option value="DAY">DAY</option>
+        <option value="NIGHT">NIGHT</option>
+      </select>
+    </div>
+    <div class="meta-item">
+      <label>OPERATOR (DIBUAT OLEH)</label>
+      <input type="text" id="operator" placeholder="Nama Mekanik / Operator" required />
+    </div>
+    <div class="meta-item">
+      <label>SUPERVISOR (DIPERIKSA OLEH)</label>
+      <input type="text" id="supervisor" placeholder="Nama Supervisor" required />
+    </div>
+  </div>
+
+  <div class="legend">
+    * Isi <strong>Tag No</strong> &amp; <strong>Tipe Pompa</strong> di baris paling atas setiap kolom. Kolom otomatis berwarna <strong>MERAH</strong> jika Vibrasi &gt; 7,9 mm/s atau Temperatur &gt; 100 °C.
+  </div>
+
+  <!-- Tabel Matriks 5 Kolom Pompa (Header Kosong untuk Diisi Sendiri) -->
+  <div class="table-wrapper" style="margin-top:8px;">
+    <table id="matrixTable">
+      <thead>
+        <tr>
+          <th class="col-param">DESKRIPSI / PARAMETER</th>
+          <th class="col-unit">SATUAN</th>
+          <th>
+            <div class="header-input-group">
+              <input type="text" id="tagNo_0" class="tag-input" placeholder="Tag No (Unit 1)" />
+              <input type="text" id="tipe_0" class="tipe-input" placeholder="Tipe Pompa" />
+            </div>
+          </th>
+          <th>
+            <div class="header-input-group">
+              <input type="text" id="tagNo_1" class="tag-input" placeholder="Tag No (Unit 2)" />
+              <input type="text" id="tipe_1" class="tipe-input" placeholder="Tipe Pompa" />
+            </div>
+          </th>
+          <th>
+            <div class="header-input-group">
+              <input type="text" id="tagNo_2" class="tag-input" placeholder="Tag No (Unit 3)" />
+              <input type="text" id="tipe_2" class="tipe-input" placeholder="Tipe Pompa" />
+            </div>
+          </th>
+          <th>
+            <div class="header-input-group">
+              <input type="text" id="tagNo_3" class="tag-input" placeholder="Tag No (Unit 4)" />
+              <input type="text" id="tipe_3" class="tipe-input" placeholder="Tipe Pompa" />
+            </div>
+          </th>
+          <th>
+            <div class="header-input-group">
+              <input type="text" id="tagNo_4" class="tag-input" placeholder="Tag No (Unit 5)" />
+              <input type="text" id="tipe_4" class="tipe-input" placeholder="Tipe Pompa" />
+            </div>
+          </th>
+        </tr>
+      </thead>
+      <tbody id="matrixBody">
+        <!-- Baris parameter di-generate otomatis oleh JS -->
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Catatan -->
+  <div class="footer-grid">
+    <div class="meta-item">
+      <label>CATATAN LAPANGAN / TEMUAN ABNORMAL</label>
+      <textarea id="catatan" rows="2" placeholder="Tuliskan catatan jika ada vibrasi tinggi, kebocoran seal, atau standby..."></textarea>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="btn-reset" onclick="resetFormValues()">Bersihkan Semua</button>
+    <button type="submit" class="btn-submit">SUBMIT DATA</button>
+  </div>
+</form>
+
+<script>
+  // ================= KONFIGURASI =================
+  // GANTI URL DI BAWAH INI DENGAN URL GOOGLE APPS SCRIPT ANDA
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw8b44gsIfZ2DPGiGCoTXInq2bKxmeht10IxvsOrXTJMNOf5QSym0hoCPywvrRG-axw/exec";
+  const STORAGE_QUEUE_KEY = "ats_pump_offline_queue_v2";
+  const PUMP_COLS = 5; // Jumlah kolom unit pompa berdampingan
+
+  // Definisi baris parameter persis sesuai form PDF (kosong saat dibuka)
+  const ROWS = [
+    { key: "waktu", label: "Waktu Pengambilan", unit: "WITA", type: "time" },
+    { key: "driver", label: "Driver", unit: "-", type: "select", options: ["", "DE", "EM"] },
+    { key: "status", label: "Status", unit: "-", type: "select", options: ["", "RUN", "STDBY", "BD"] },
+    { key: "lokasiUnit", label: "Lokasi", unit: "-", type: "text", placeholder: "Lokasi unit..." },
+    { key: "flow", label: "Flow (Q)", unit: "m³/h", type: "number", step: "any" },
+    { key: "pd", label: "Discharge Pressure (Pd)", unit: "bar", type: "number", step: "any" },
+    { key: "ps", label: "Suction Pressure (Ps)", unit: "bar", type: "number", step: "any" },
+    { key: "speed", label: "Speed", unit: "rpm", type: "number", step: "1" },
+    { key: "sg", label: "SG", unit: "-", type: "number", step: "any" },
+    { key: "hm", label: "Hour Meter (HM)", unit: "hour", type: "number", step: "any" },
+    { key: "waterLevel", label: "Water Level", unit: "m", type: "number", step: "any" },
+
+    { section: "VIBRATION (Max 7,9 mm/s)" },
+    { subSection: "PUMP - NDE Position" },
+    { key: "vibPumpNdeA", label: "(A) Axial", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+    { key: "vibPumpNdeH", label: "(H) Horizontal", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+    { key: "vibPumpNdeV", label: "(V) Vertical", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+
+    { subSection: "PUMP - DE Position" },
+    { key: "vibPumpDeA", label: "(A) Axial", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+    { key: "vibPumpDeH", label: "(H) Horizontal", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+    { key: "vibPumpDeV", label: "(V) Vertical", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+
+    { subSection: "DRIVER - DE Position" },
+    { key: "vibDrvDeA", label: "(A) Axial", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+    { key: "vibDrvDeH", label: "(H) Horizontal", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+    { key: "vibDrvDeV", label: "(V) Vertical", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+
+    { subSection: "DRIVER - NDE Position" },
+    { key: "vibDrvNdeA", label: "(A) Axial", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+    { key: "vibDrvNdeH", label: "(H) Horizontal", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+    { key: "vibDrvNdeV", label: "(V) Vertical", unit: "mm/s", type: "number", step: "0.1", maxLimit: 7.9 },
+
+    { section: "TEMPERATURE (*Max 100 °C)" },
+    { subSection: "PUMP" },
+    { key: "tempPumpNde", label: "NDE Position", unit: "°C", type: "number", step: "0.1", maxLimit: 100 },
+    { key: "tempPumpDe", label: "DE Position", unit: "°C", type: "number", step: "0.1", maxLimit: 100 },
+
+    { subSection: "DRIVER" },
+    { key: "tempDrvDe", label: "DE Position", unit: "°C", type: "number", step: "0.1", maxLimit: 100 },
+    { key: "tempDrvNde", label: "NDE Position", unit: "°C", type: "number", step: "0.1", maxLimit: 100 }
+  ];
+
+  // Bangun tabel HTML secara dinamis
+  function buildTable() {
+    const tbody = document.getElementById("matrixBody");
+    tbody.innerHTML = "";
+
+    ROWS.forEach(row => {
+      const tr = document.createElement("tr");
+
+      if (row.section) {
+        tr.className = "section-row";
+        tr.innerHTML = `<td colspan="${PUMP_COLS + 2}">${row.section}</td>`;
+        tbody.appendChild(tr);
+        return;
+      }
+
+      if (row.subSection) {
+        tr.className = "sub-section";
+        tr.innerHTML = `<td colspan="${PUMP_COLS + 2}">${row.subSection}</td>`;
+        tbody.appendChild(tr);
+        return;
+      }
+
+      let cellsHtml = `<td class="col-param">${row.label}</td><td class="col-unit">${row.unit}</td>`;
+
+      for (let idx = 0; idx < PUMP_COLS; idx++) {
+        const inputId = `${row.key}_${idx}`;
+        if (row.type === "select") {
+          const opts = row.options.map(o => `<option value="${o}">${o === "" ? "- Pilih -" : o}</option>`).join("");
+          cellsHtml += `<td><select id="${inputId}">${opts}</select></td>`;
+        } else {
+          const phAttr = row.placeholder ? `placeholder="${row.placeholder}"` : "";
+          const stepAttr = row.step ? `step="${row.step}"` : "";
+          const limitAttr = row.maxLimit ? `data-limit="${row.maxLimit}" oninput="checkLimit(this)"` : "";
+          cellsHtml += `<td><input type="${row.type}" id="${inputId}" ${phAttr} ${stepAttr} ${limitAttr} /></td>`;
+        }
+      }
+
+      tr.innerHTML = cellsHtml;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Highlight merah otomatis jika nilai melewati batas Max (7.9 mm/s atau 100 C)
+  function checkLimit(el) {
+    const limit = parseFloat(el.dataset.limit);
+    const val = parseFloat(el.value);
+    if (!isNaN(val) && val > limit) {
+      el.classList.add("alert-limit");
+    } else {
+      el.classList.remove("alert-limit");
+    }
+  }
+
+  // Manajemen Antrean Offline (LocalStorage)
+  function getQueue() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_QUEUE_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  function saveQueue(q) {
+    localStorage.setItem(STORAGE_QUEUE_KEY, JSON.stringify(q));
+    updateStatusUI();
+  }
+
+  function updateStatusUI() {
+    const isOnline = navigator.onLine;
+    const badge = document.getElementById("netBadge");
+    badge.textContent = isOnline ? "ONLINE" : "OFFLINE (TANPA SINYAL)";
+    badge.className = "badge " + (isOnline ? "online" : "offline");
+
+    const q = getQueue();
+    document.getElementById("pendingCount").textContent = q.length;
+    document.getElementById("btnSync").disabled = !isOnline || q.length === 0;
+  }
+
+  // Tangani klik Submit
+  async function handleFormSubmit(e) {
+    e.preventDefault();
+
+    const payload = {
+      id: Date.now(),
+      tanggal: document.getElementById("tanggal").value,
+      shift: document.getElementById("shift").value,
+      lokasiKerja: document.getElementById("lokasiKerja").value,
+      operator: document.getElementById("operator").value,
+      supervisor: document.getElementById("supervisor").value,
+      catatan: document.getElementById("catatan").value,
+      pumps: []
+    };
+
+    for (let idx = 0; idx < PUMP_COLS; idx++) {
+      const tagNo = document.getElementById(`tagNo_${idx}`).value.trim();
+      const tipe = document.getElementById(`tipe_${idx}`).value.trim();
+      const pumpData = { tagNo: tagNo, tipe: tipe };
+      let hasAnyValue = tagNo !== "" || tipe !== "";
+
+      ROWS.forEach(r => {
+        if (r.key) {
+          const el = document.getElementById(`${r.key}_${idx}`);
+          const val = el ? el.value.trim() : "";
+          pumpData[r.key] = val;
+          if (val !== "") hasAnyValue = true;
+        }
+      });
+
+      // Hanya kirim kolom pompa yang diisi (jika kolom ke-4 atau ke-5 kosong tidak ikut terkirim)
+      if (hasAnyValue) {
+        payload.pumps.push(pumpData);
+      }
+    }
+
+    if (payload.pumps.length === 0) {
+      alert("Harap isi minimal 1 kolom unit pompa sebelum menekan Submit.");
+      return;
+    }
+
+    const queue = getQueue();
+    queue.push(payload);
+    saveQueue(queue);
+
+    // Simpan nama operator/supervisor agar tidak perlu mengetik ulang
+    localStorage.setItem("last_operator", payload.operator);
+    localStorage.setItem("last_supervisor", payload.supervisor);
+
+    resetFormValues();
+
+    if (navigator.onLine) {
+      await syncQueue();
+    } else {
+      alert("Data TERSIMPAN OFFLINE di HP! Akan otomatis terkirim ke Google Sheets saat HP mendapat sinyal.");
+    }
+  }
+
+  // Kirim antrean ke Google Sheets
+  let isSyncing = false;
+  async function syncQueue() {
+    if (isSyncing || !navigator.onLine) return;
+    const queue = getQueue();
+    if (queue.length === 0) return;
+
+    if (SCRIPT_URL.includes("PASTE_URL")) {
+      alert("URL Google Apps Script belum dipasang di dalam kode HTML.");
+      return;
+    }
+
+    isSyncing = true;
+    const btn = document.getElementById("btnSync");
+    btn.textContent = "Mengirim...";
+    btn.disabled = true;
+
+    const remaining = [];
+    let sentCount = 0;
+
+    for (const item of queue) {
+      try {
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(item)
+        });
+        sentCount++;
+      } catch (err) {
+        remaining.push(item);
+      }
+    }
+
+    saveQueue(remaining);
+    isSyncing = false;
+    btn.textContent = "Sync Sekarang";
+    updateStatusUI();
+
+    if (sentCount > 0) {
+      alert(`Berhasil mengirim ${sentCount} laporan ke Google Sheets!`);
+    }
+  }
+
+  function resetFormValues() {
+    for (let idx = 0; idx < PUMP_COLS; idx++) {
+      document.getElementById(`tagNo_${idx}`).value = "";
+      document.getElementById(`tipe_${idx}`).value = "";
+      ROWS.forEach(r => {
+        if (r.key) {
+          const el = document.getElementById(`${r.key}_${idx}`);
+          if (el) {
+            el.value = "";
+            el.classList.remove("alert-limit");
+          }
+        }
+      });
+    }
+    document.getElementById("catatan").value = "";
+  }
+
+  // Registrasi Service Worker inline agar halaman tetap bisa dibuka walau offline
+  if ("serviceWorker" in navigator) {
+    const swCode = `
+      const CACHE = 'ats-pompa-cache-v2';
+      self.addEventListener('install', e => {
+        e.waitUntil(caches.open(CACHE).then(c => c.addAll([location.href])));
+      });
+      self.addEventListener('fetch', e => {
+        if (e.request.method !== 'GET') return;
+        e.respondWith(
+          fetch(e.request).then(res => {
+            const clone = res.clone();
+            caches.open(CACHE).then(c => c.put(e.request, clone));
+            return res;
+          }).catch(() => caches.match(e.request))
+        );
+      });
+    `;
+    const blob = new Blob([swCode], { type: "application/javascript" });
+    navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+  }
+
+  // Inisialisasi saat halaman dibuka
+  window.addEventListener("load", () => {
+    buildTable();
+    document.getElementById("tanggal").valueAsDate = new Date();
+    if (localStorage.getItem("last_operator")) {
+      document.getElementById("operator").value = localStorage.getItem("last_operator");
+    }
+    if (localStorage.getItem("last_supervisor")) {
+      document.getElementById("supervisor").value = localStorage.getItem("last_supervisor");
+    }
+    updateStatusUI();
+    if (navigator.onLine && getQueue().length > 0) syncQueue();
+  });
+
+  window.addEventListener("online", () => {
+    updateStatusUI();
+    syncQueue();
+  });
+  window.addEventListener("offline", updateStatusUI);
+</script>
+</body>
+</html>
